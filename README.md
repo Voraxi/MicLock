@@ -1,3 +1,5 @@
+<p align="center"><img src="Icon/AppIcon-1024.png" width="128" alt=""></p>
+
 <h1 align="center">MicLock</h1>
 
 <p align="center">

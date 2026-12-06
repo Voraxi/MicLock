@@ -9,6 +9,9 @@ import AudioToolbox
 import CoreAudio
 import ServiceManagement
 import SwiftUI
+import os
+
+let log = Logger(subsystem: "local.miclock", category: "panel")
 
 // MARK: - CoreAudio helpers
 
@@ -705,8 +708,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             item.menu = quickMenu()
             item.button?.performClick(nil)
             item.menu = nil // so the next left click opens the hub again
+        } else if panel.isVisible && !closing {
+            log.debug("icon click: panel open, closing")
+            hidePanel()
+        } else if Date().timeIntervalSince(lastHide) < 0.4 {
+            // Pressing the icon already closed the panel (it lost focus on mouse-down);
+            // this mouse-up belongs to the same click, so don't reopen it.
+            log.debug("icon click: panel just closed by this click, staying closed")
         } else {
-            (panel.isVisible && !closing) ? hidePanel() : showPanel()
+            log.debug("icon click: opening")
+            showPanel()
         }
     }
 
@@ -750,7 +761,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         item.button?.highlight(true)
 
         clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            self?.hidePanel()
+            self?.hidePanel("click outside")
         }
     }
 
@@ -771,8 +782,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }
 
     var closing = false
+    var lastHide = Date.distantPast
 
-    func hidePanel() {
+    func hidePanel(_ reason: String = "icon") {
+        if panel?.isVisible == true, !closing { log.debug("hide: \(reason, privacy: .public)") }
+        lastHide = Date()
         item.button?.highlight(false)
         if let m = clickMonitor { NSEvent.removeMonitor(m); clickMonitor = nil }
         guard let panel, panel.isVisible, !closing else { return }
@@ -789,7 +803,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         })
     }
 
-    func windowDidResignKey(_ notification: Notification) { hidePanel() }
+    func windowDidResignKey(_ notification: Notification) { hidePanel("lost focus") }
 
     // MARK: Right-click menu: the quick actions without opening the hub.
 
