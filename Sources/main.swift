@@ -596,7 +596,9 @@ struct DeviceRow: View {
 /// Borderless panel styled like a menu bar popover, placed by hand so it always sits
 /// fully below the menu bar, even when the icon is hidden behind the notch.
 final class HubPanel: NSPanel {
+    var onEscape: (() -> Void)?
     override var canBecomeKey: Bool { true }
+    override func cancelOperation(_ sender: Any?) { onEscape?() } // Esc closes it
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
@@ -681,6 +683,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         panel.isOpaque = false
         panel.hasShadow = true
         panel.delegate = self
+        panel.onEscape = { [weak self] in self?.hidePanel("escape") }
         panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
 
         let blur = NSVisualEffectView()
@@ -757,7 +760,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             panel.animator().alphaValue = 1
             panel.animator().setFrame(final, display: true)
         }
-        NSApp.activate(ignoringOtherApps: true)
+        // No NSApp.activate: the panel is non-activating, so the app you're in keeps focus.
         item.button?.highlight(true)
 
         clickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
